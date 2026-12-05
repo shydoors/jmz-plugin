@@ -99,9 +99,41 @@ function viewerHtml(count: number): string {
     min-height: 400px;
     background: #2b2b2b;
   }
+  #bar {
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 8px;
+    border-radius: 4px;
+    background: rgba(50, 50, 50, 0.92);
+    color: #ddd;
+    font: 12px/1.4 system-ui, sans-serif;
+    opacity: 0.35;
+    transition: opacity 0.15s;
+  }
+  #bar:hover, #bar:focus-within {
+    opacity: 1;
+  }
+  #page {
+    width: 52px;
+    padding: 2px 4px;
+    border: 1px solid #555;
+    border-radius: 3px;
+    background: #1e1e1e;
+    color: inherit;
+    font: inherit;
+    text-align: center;
+  }
 </style>
 </head>
 <body>
+<div id="bar">
+  <input id="page" type="number" min="1" max="${count}" value="1" aria-label="跳转到页码">
+  <span>/ ${count}</span>
+</div>
 <script nonce="${nonce}">
   const vscode = acquireVsCodeApi();
   const total = ${count};
@@ -111,6 +143,51 @@ function viewerHtml(count: number): string {
     img.dataset.index = String(i);
     document.body.appendChild(img);
   }
+
+  const pageInput = document.getElementById('page');
+  const images = Array.from(document.querySelectorAll('img'));
+
+  function jumpToPage() {
+    if (total === 0) {
+      return;
+    }
+    const value = parseInt(pageInput.value, 10);
+    const index = Math.min(total, Math.max(1, isNaN(value) ? 1 : value));
+    pageInput.value = String(index);
+    images[index - 1].scrollIntoView({ block: 'start' });
+  }
+
+  pageInput.addEventListener('change', jumpToPage);
+  pageInput.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      jumpToPage();
+    }
+  });
+
+  // 滚动时同步当前页码
+  let ticking = false;
+  window.addEventListener('scroll', () => {
+    if (ticking) {
+      return;
+    }
+    ticking = true;
+    requestAnimationFrame(() => {
+      ticking = false;
+      if (document.activeElement === pageInput) {
+        return;
+      }
+      const top = window.scrollY + 100;
+      let current = 1;
+      for (let i = 0; i < images.length; i++) {
+        if (images[i].offsetTop <= top) {
+          current = i + 1;
+        } else {
+          break;
+        }
+      }
+      pageInput.value = String(current);
+    });
+  });
 
   const observer = new IntersectionObserver((entries) => {
     for (const entry of entries) {

@@ -2,7 +2,7 @@
   "name": "jmz-plugin",
   "displayName": "JMZ Viewer",
   "description": "在 VS Code 中渲染 .jmz 文件（内含 webp 图片的 zip 压缩包）",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "publisher": "jmz",
   "engines": {
     "vscode": "^1.85.0"
