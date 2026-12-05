@@ -1,0 +1,23 @@
+*.cpp text eol=lf
+*.cc  text eol=lf
+*.hpp text eol=lf
+*.c   text eol=lf
+*.h   text eol=lf
+*.py  text eol=lf
+*.md  text eol=lf
+*.bazl text eol=lf
+*.svg  text eol=lf
+
+*.sh   text eol=lf
+*.bat  text eol=crlf
+*.cmd  text eol=crlf
+
+# Binary / generated artifacts: never touch line endings.
+*.png  binary
+*.jpg  binary
+*.webp binary
+*.whl  binary
+*.so   binary
+*.dll  binary
+*.dylib binary
+

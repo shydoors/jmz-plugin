@@ -1,0 +1,40 @@
+{
+  "name": "jmz-plugin",
+  "displayName": "JMZ Viewer",
+  "description": "在 VS Code 中渲染 .jmz 文件（内含 webp 图片的 zip 压缩包）",
+  "version": "0.0.1",
+  "publisher": "jmz",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "customEditors": [
+      {
+        "viewType": "jmz.viewer",
+        "displayName": "JMZ 查看器",
+        "selector": [
+          {
+            "filenamePattern": "*.jmz"
+          }
+        ],
+        "priority": "default"
+      }
+    ]
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "package": "vsce package"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "^1.85.0",
+    "@vscode/vsce": "^3.2.0",
+    "typescript": "^5.4.0"
+  }
+}
