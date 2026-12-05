@@ -127,90 +127,118 @@ function viewerHtml(count: number): string {
     font: inherit;
     text-align: center;
   }
+  #empty {
+    padding: 24px;
+    color: #999;
+    font: 13px/1.6 system-ui, sans-serif;
+  }
 </style>
 </head>
 <body>
-<div id="bar">
+${count > 0
+  ? `<div id="bar">
   <input id="page" type="number" min="1" max="${count}" value="1" aria-label="跳转到页码">
   <span>/ ${count}</span>
-</div>
+</div>`
+  : '<div id="empty">未找到可渲染的图片（需要形如 00001.webp 的文件）</div>'}
 <script nonce="${nonce}">
   const vscode = acquireVsCodeApi();
   const total = ${count};
+  // 当前页前后保留的页数，其余页面的图片会被释放以控制内存
+  const KEEP_RANGE = 40;
 
-  for (let i = 0; i < total; i++) {
-    const img = document.createElement('img');
-    img.dataset.index = String(i);
-    document.body.appendChild(img);
-  }
-
-  const pageInput = document.getElementById('page');
-  const images = Array.from(document.querySelectorAll('img'));
-
-  function jumpToPage() {
-    if (total === 0) {
-      return;
+  if (total > 0) {
+    for (let i = 0; i < total; i++) {
+      const img = document.createElement('img');
+      img.dataset.index = String(i);
+      document.body.appendChild(img);
     }
-    const value = parseInt(pageInput.value, 10);
-    const index = Math.min(total, Math.max(1, isNaN(value) ? 1 : value));
-    pageInput.value = String(index);
-    images[index - 1].scrollIntoView({ block: 'start' });
-  }
 
-  pageInput.addEventListener('change', jumpToPage);
-  pageInput.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter') {
-      jumpToPage();
-    }
-  });
+    const pageInput = document.getElementById('page');
+    const images = Array.from(document.querySelectorAll('img'));
 
-  // 滚动时同步当前页码
-  let ticking = false;
-  window.addEventListener('scroll', () => {
-    if (ticking) {
-      return;
-    }
-    ticking = true;
-    requestAnimationFrame(() => {
-      ticking = false;
-      if (document.activeElement === pageInput) {
+    function requestPage(img) {
+      if (img.dataset.loaded || img.dataset.pending) {
         return;
       }
-      const top = window.scrollY + 100;
-      let current = 1;
-      for (let i = 0; i < images.length; i++) {
-        if (images[i].offsetTop <= top) {
-          current = i + 1;
-        } else {
-          break;
-        }
-      }
-      pageInput.value = String(current);
-    });
-  });
-
-  const observer = new IntersectionObserver((entries) => {
-    for (const entry of entries) {
-      if (!entry.isIntersecting) {
-        continue;
-      }
-      const img = entry.target;
-      observer.unobserve(img);
+      img.dataset.pending = '1';
       vscode.postMessage({ type: 'page', index: Number(img.dataset.index) });
     }
-  }, { rootMargin: '2000px' });
 
-  window.addEventListener('message', (event) => {
-    const message = event.data;
-    if (message && message.type === 'page') {
-      const img = document.querySelector('img[data-index="' + message.index + '"]');
-      if (img) {
-        img.src = 'data:image/webp;base64,' + message.data;
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          requestPage(entry.target);
+        }
       }
-    }
-  });
+    }, { rootMargin: '2000px' });
 
-  document.querySelectorAll('img').forEach((img) => observer.observe(img));
+    window.addEventListener('message', (event) => {
+      const message = event.data;
+      if (message && message.type === 'page') {
+        const img = document.querySelector('img[data-index="' + message.index + '"]');
+        if (img) {
+          delete img.dataset.pending;
+          img.dataset.loaded = '1';
+          img.src = 'data:image/webp;base64,' + message.data;
+        }
+      }
+    });
+
+    images.forEach((img) => {
+      img.addEventListener('load', () => {
+        if (img.naturalWidth && img.naturalHeight) {
+          // 记住宽高比，释放图片后仍保持占位高度，避免滚动位置跳动
+          img.style.aspectRatio = img.naturalWidth + ' / ' + img.naturalHeight;
+        }
+      });
+      observer.observe(img);
+    });
+
+    function jumpToPage() {
+      const value = parseInt(pageInput.value, 10);
+      const index = Math.min(total, Math.max(1, isNaN(value) ? 1 : value));
+      pageInput.value = String(index);
+      images[index - 1].scrollIntoView({ block: 'start' });
+    }
+
+    pageInput.addEventListener('change', jumpToPage);
+    pageInput.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') {
+        jumpToPage();
+      }
+    });
+
+    // 滚动时同步页码，并释放远离视口的图片
+    let ticking = false;
+    window.addEventListener('scroll', () => {
+      if (ticking) {
+        return;
+      }
+      ticking = true;
+      requestAnimationFrame(() => {
+        ticking = false;
+        const top = window.scrollY + 100;
+        let current = 1;
+        for (let i = 0; i < images.length; i++) {
+          if (images[i].offsetTop <= top) {
+            current = i + 1;
+          } else {
+            break;
+          }
+        }
+        if (document.activeElement !== pageInput) {
+          pageInput.value = String(current);
+        }
+        for (let i = 0; i < images.length; i++) {
+          if (Math.abs(i - (current - 1)) > KEEP_RANGE && images[i].dataset.loaded) {
+            images[i].removeAttribute('src');
+            delete images[i].dataset.loaded;
+          }
+        }
+      });
+    });
+  }
 </script>
 </body>
 </html>`;

@@ -2,8 +2,14 @@
   "name": "jmz-plugin",
   "displayName": "JMZ Viewer",
   "description": "在 VS Code 中渲染 .jmz 文件（内含 webp 图片的 zip 压缩包）",
+  "icon": "img/icon.png",
   "version": "0.0.2",
   "publisher": "jmz",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/shydoors/jmz-plugin.git"
+  },
   "engines": {
     "vscode": "^1.85.0"
   },

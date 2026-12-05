@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-label="jmz-plugin">
+  <rect width="128" height="128" rx="26" fill="#1f1f1f"/>
+  <rect x="43" y="20" width="50" height="72" rx="6" fill="#353535"/>
+  <rect x="36" y="26" width="50" height="72" rx="6" fill="#262626" stroke="#454545" stroke-width="2"/>
+  <rect x="29" y="32" width="50" height="72" rx="6" fill="#f5f5f5"/>
+  <rect x="36" y="39" width="20" height="24" rx="2" fill="#1f1f1f"/>
+  <rect x="59" y="39" width="13" height="24" rx="2" fill="#e05252"/>
+  <rect x="36" y="66" width="36" height="31" rx="2" fill="#1f1f1f"/>
+  <g stroke="#f5f5f5" stroke-width="2.5" stroke-linecap="round" fill="none">
+    <path d="M41 47h10M41 54h10"/>
+    <path d="M41 74h24M41 81h18M41 88h22"/>
+  </g>
+</svg>
