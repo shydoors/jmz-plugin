@@ -1,23 +1,10 @@
-*.cpp text eol=lf
-*.cc  text eol=lf
-*.hpp text eol=lf
-*.c   text eol=lf
-*.h   text eol=lf
-*.py  text eol=lf
-*.md  text eol=lf
-*.bazl text eol=lf
-*.svg  text eol=lf
+# 统一换行符
+* text=auto eol=lf
 
-*.sh   text eol=lf
-*.bat  text eol=crlf
-*.cmd  text eol=crlf
-
-# Binary / generated artifacts: never touch line endings.
+# 二进制资源，不做任何换行符转换
+*.webp binary
 *.png  binary
 *.jpg  binary
-*.webp binary
-*.whl  binary
-*.so   binary
-*.dll  binary
-*.dylib binary
-
+*.jpeg binary
+*.gif  binary
+*.vsix binary

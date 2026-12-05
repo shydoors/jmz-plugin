@@ -88,7 +88,7 @@ function viewerHtml(count: number): string {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 8px;
+    gap: 0;
     padding: 8px 0;
   }
   img {
