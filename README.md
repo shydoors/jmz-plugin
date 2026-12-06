@@ -7,10 +7,10 @@
 - 仓库：<https://github.com/shydoors/jmz-plugin>
 - 许可证：[MIT](./LICENSE)
 
-> 为什么是 zip 格式？
-> 为什么内部全是 webp 图片？
-> 为什么用数字命名？
-> 为什么新格式叫jmz，这jmcomic有什么关系？
+> <br> 为什么是 zip 格式？
+> <br> 为什么内部全是 webp 图片？
+> <br> 为什么用数字命名？
+> <br> 为什么新格式叫jmz，这jmcomic有什么关系？
 
 这些这些无聊的问题就别问了。问就是我的个人喜好。
 
