@@ -42,7 +42,7 @@ npm run compile
 ## 打包
 
 ```bash
-npm run package
+`npm run package`
 ```
 
 生成 `jmz-plugin-<version>.vsix`，可用 `code --install-extension <file>.vsix` 安装。
