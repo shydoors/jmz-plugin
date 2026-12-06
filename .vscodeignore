@@ -1,5 +1,6 @@
 .vscode/**
 .github/**
+docs/**
 .gitignore
 .gitattributes
 src/**
