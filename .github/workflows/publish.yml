@@ -10,12 +10,12 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: main
+      - name: Download source
+        run: |
+          curl -fsSL "https://github.com/${GITHUB_REPOSITORY}/archive/refs/heads/main.tar.gz" | tar -xz --strip-components=1
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx @vscode/vsce publish --oidc
+      - run: npx @vscode/vsce publish --oidc --githubBranch main
