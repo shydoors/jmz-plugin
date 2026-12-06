@@ -4,7 +4,7 @@
   "description": "在 VS Code 中渲染 .jmz 文件（内含 webp 图片的 zip 压缩包）",
   "icon": "img/icon.png",
   "version": "0.0.2",
-  "publisher": "jmz",
+  "publisher": "shydoors",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -40,7 +40,7 @@
   "devDependencies": {
     "@types/node": "^20.0.0",
     "@types/vscode": "^1.85.0",
-    "@vscode/vsce": "^3.2.0",
+    "@vscode/vsce": "^4.1.1",
     "typescript": "^5.4.0"
   }
 }
