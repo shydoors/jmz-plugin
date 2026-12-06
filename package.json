@@ -3,7 +3,7 @@
   "displayName": "JMZ Viewer",
   "description": "在 VS Code 中渲染 .jmz 文件（内含 webp 图片的 zip 压缩包）",
   "icon": "img/icon.png",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "publisher": "shydoors",
   "license": "MIT",
   "repository": {
@@ -39,11 +39,42 @@
         ],
         "priority": "default"
       }
+    ],
+    "commands": [
+      {
+        "command": "jmz.zoomIn",
+        "title": "JMZ: 放大"
+      },
+      {
+        "command": "jmz.zoomOut",
+        "title": "JMZ: 缩小"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "jmz.zoomIn",
+        "key": "ctrl+=",
+        "mac": "cmd+=",
+        "when": "activeCustomEditorId == 'jmz.viewer'"
+      },
+      {
+        "command": "jmz.zoomIn",
+        "key": "ctrl+shift+=",
+        "mac": "cmd+shift+=",
+        "when": "activeCustomEditorId == 'jmz.viewer'"
+      },
+      {
+        "command": "jmz.zoomOut",
+        "key": "ctrl+-",
+        "mac": "cmd+-",
+        "when": "activeCustomEditorId == 'jmz.viewer'"
+      }
     ]
   },
   "scripts": {
     "vscode:prepublish": "npm run compile",
     "compile": "tsc -p ./",
+    "test": "tsc -p tsconfig.test.json && node --test out-test/test/test.js",
     "watch": "tsc -watch -p ./",
     "package": "vsce package"
   },

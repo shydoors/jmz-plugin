@@ -4,7 +4,10 @@ docs/**
 .gitignore
 .gitattributes
 src/**
+test/**
 tsconfig.json
+tsconfig.test.json
+out-test/**
 **/*.map
 package-lock.json
 **/*.vsix

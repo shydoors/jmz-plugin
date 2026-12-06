@@ -1,9 +1,12 @@
 import * as vscode from 'vscode';
 import {
+  BufferSource,
+  ByteSource,
+  FileSource,
   ZipEntry,
   readZipEntries,
   readZipEntryData,
-  readZipEntryRaw,
+  readZipEntryHead,
   webpDimensions,
 } from './zip';
 
@@ -16,7 +19,11 @@ interface ViewerMessage {
   type?: string;
   index?: number;
   page?: number;
+  delta?: number;
 }
+
+/** 最近获得焦点的查看器，供快捷键命令转发 */
+let activePanel: vscode.WebviewPanel | undefined;
 
 class JmzDocument implements vscode.CustomDocument {
   constructor(readonly uri: vscode.Uri) {}
@@ -39,37 +46,48 @@ class JmzEditorProvider implements vscode.CustomReadonlyEditorProvider<JmzDocume
     webview.options = { enableScripts: true };
     panel.title = document.uri.path.split('/').pop() || 'JMZ';
 
-    let buf: Buffer;
+    if (panel.active) {
+      activePanel = panel;
+    }
+    panel.onDidChangeViewState((event) => {
+      if (event.webviewPanel.active) {
+        activePanel = event.webviewPanel;
+      }
+    });
+    panel.onDidDispose(() => {
+      if (activePanel === panel) {
+        activePanel = undefined;
+      }
+    });
+
+    let opened: { source: ByteSource; close: () => void } | undefined;
     let pages: ZipEntry[];
     let metas: PageMeta[];
     try {
-      buf = Buffer.from(await vscode.workspace.fs.readFile(document.uri));
-      pages = readZipEntries(buf)
+      opened = await openByteSource(document.uri);
+      pages = (await readZipEntries(opened.source))
         .map((entry) => ({ entry, index: pageNumber(entry.name) }))
         .filter((item) => item.index !== undefined)
         .sort((a, b) => a.index! - b.index!)
         .map((item) => item.entry);
 
-      metas = pages.map((entry) => {
-        // stored 条目可直接从压缩数据读取尺寸；deflate 条目退回加载后测量
-        if (entry.method !== 0) {
-          return {};
-        }
-        const dim = webpDimensions(readZipEntryRaw(buf, entry).subarray(0, 64));
-        return dim ? { width: dim.width, height: dim.height } : {};
-      });
+      metas = await readMetas(opened.source, pages);
     } catch (err) {
+      opened?.close();
       const message = err instanceof Error ? err.message : String(err);
       webview.html = errorHtml(message);
       return;
     }
+
+    const { source, close } = opened;
+    panel.onDidDispose(() => close());
 
     const saved = this.context.globalState.get<number>(lastPageKey(document.uri));
     const initialPage = saved && saved >= 1 && saved <= pages.length ? saved : 1;
 
     webview.html = viewerHtml(metas, initialPage);
 
-    webview.onDidReceiveMessage((message: ViewerMessage) => {
+    webview.onDidReceiveMessage(async (message: ViewerMessage) => {
       if (!message) {
         return;
       }
@@ -80,10 +98,11 @@ class JmzEditorProvider implements vscode.CustomReadonlyEditorProvider<JmzDocume
           return;
         }
         try {
+          const data = await readZipEntryData(source, entry);
           webview.postMessage({
             type: 'page',
             index: message.index,
-            data: readZipEntryData(buf, entry).toString('base64'),
+            data: data.toString('base64'),
           });
         } catch (err) {
           webview.postMessage({
@@ -97,6 +116,49 @@ class JmzEditorProvider implements vscode.CustomReadonlyEditorProvider<JmzDocume
       }
     });
   }
+}
+
+/** 本地文件走随机读取；其他文件系统退回整包读取 */
+async function openByteSource(
+  uri: vscode.Uri
+): Promise<{ source: ByteSource; close: () => void }> {
+  if (uri.scheme === 'file') {
+    try {
+      const file = await FileSource.open(uri.fsPath);
+      return {
+        source: file,
+        close: () => {
+          file.close().catch(() => {});
+        },
+      };
+    } catch {
+      // 本地打不开时退回 workspace.fs
+    }
+  }
+  return {
+    source: new BufferSource(Buffer.from(await vscode.workspace.fs.readFile(uri))),
+    close: () => {},
+  };
+}
+
+/** 并发读取每页 webp 头，得到宽高用于占位 */
+async function readMetas(source: ByteSource, entries: ZipEntry[]): Promise<PageMeta[]> {
+  const metas: PageMeta[] = new Array(entries.length);
+  let next = 0;
+  const worker = async (): Promise<void> => {
+    while (next < entries.length) {
+      const index = next++;
+      try {
+        const dim = webpDimensions(await readZipEntryHead(source, entries[index], 64));
+        metas[index] = dim ? { width: dim.width, height: dim.height } : {};
+      } catch {
+        metas[index] = {};
+      }
+    }
+  };
+  const workers = Array.from({ length: Math.min(16, entries.length) }, () => worker());
+  await Promise.all(workers);
+  return metas;
 }
 
 function lastPageKey(uri: vscode.Uri): string {
@@ -114,8 +176,15 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     vscode.window.registerCustomEditorProvider('jmz.viewer', provider, {
       webviewOptions: { retainContextWhenHidden: true },
-    })
+    }),
+    vscode.commands.registerCommand('jmz.zoomIn', () => postZoom(10)),
+    vscode.commands.registerCommand('jmz.zoomOut', () => postZoom(-10))
   );
+}
+
+/** 快捷键命令转发给当前查看器，兜底 webview 内按键被编辑器拦截的情况 */
+function postZoom(delta: number): void {
+  activePanel?.webview.postMessage({ type: 'zoom', delta });
 }
 
 function errorHtml(message: string): string {
@@ -162,6 +231,15 @@ function viewerHtml(metas: PageMeta[], initialPage: number): string {
     align-items: stretch;
   }
   body.actual img {
+    width: auto;
+    height: auto;
+    max-width: none;
+    margin: 0 auto;
+  }
+  body.custom {
+    align-items: stretch;
+  }
+  body.custom img {
     width: auto;
     height: auto;
     max-width: none;
@@ -217,6 +295,7 @@ ${
     <option value="fit-width">适应宽度</option>
     <option value="fit-height">适应高度</option>
     <option value="actual">原始大小</option>
+    <option value="custom">自定义</option>
   </select>
   <input id="page" type="number" min="1" max="${count}" value="${initialPage}" aria-label="跳转到页码">
   <span>/ ${count}</span>
@@ -234,14 +313,22 @@ ${
     const pageInput = document.getElementById('page');
     const zoomSelect = document.getElementById('zoom');
     const images = [];
+    const ZOOM_MIN = 10;
+    const ZOOM_MAX = 800;
+    const ZOOM_STEP = 10;
+    let ratio = 100;
+    // 区分按键来源，避免 DOM 按键与命令转发对同一次操作叠加
+    let zoomSource = '';
+    let zoomAt = 0;
 
     for (let i = 0; i < total; i++) {
       const img = document.createElement('img');
       img.dataset.index = String(i);
       const meta = metas[i] || {};
       if (meta.width && meta.height) {
-        // 提前写入宽高比，图片未加载时也能保持稳定布局
+        // 提前写入宽高比和原始宽度，图片未加载时也能保持稳定布局
         img.style.aspectRatio = meta.width + ' / ' + meta.height;
+        img.dataset.width = String(meta.width);
       }
       document.body.appendChild(img);
       images.push(img);
@@ -268,6 +355,10 @@ ${
       if (!message) {
         return;
       }
+      if (message.type === 'zoom' && typeof message.delta === 'number') {
+        requestZoom('command', message.delta);
+        return;
+      }
       const img = document.querySelector('img[data-index="' + message.index + '"]');
       if (!img) {
         return;
@@ -286,6 +377,10 @@ ${
         if (!img.style.aspectRatio && img.naturalWidth && img.naturalHeight) {
           img.style.aspectRatio = img.naturalWidth + ' / ' + img.naturalHeight;
         }
+        if (img.naturalWidth) {
+          img.dataset.width = String(img.naturalWidth);
+        }
+        applyWidth(img);
       });
       img.addEventListener('error', () => {
         delete img.dataset.pending;
@@ -294,19 +389,82 @@ ${
       observer.observe(img);
     });
 
+    // 自定义比例按图片原始尺寸换算成像素宽度；宽度从 webp 头或加载结果缓存
+    function applyWidth(img) {
+      if (!document.body.classList.contains('custom')) {
+        return;
+      }
+      const width = img.naturalWidth || Number(img.dataset.width);
+      if (width > 0) {
+        img.style.width = Math.max(1, Math.round((width * ratio) / 100)) + 'px';
+      }
+    }
+
+    function applyAllWidths() {
+      const custom = document.body.classList.contains('custom');
+      images.forEach((img) => {
+        if (custom) {
+          applyWidth(img);
+        } else {
+          img.style.width = '';
+        }
+      });
+    }
+
     function setZoom(mode) {
       document.body.className = mode;
       zoomSelect.value = mode;
+      applyAllWidths();
+    }
+
+    function updateCustomOption() {
+      const option = zoomSelect.querySelector('option[value="custom"]');
+      if (option) {
+        option.textContent = '自定义 ' + ratio + '%';
+      }
+    }
+
+    function saveZoom() {
+      const state = vscode.getState() || {};
+      vscode.setState(Object.assign({}, state, { zoom: document.body.className, ratio }));
+    }
+
+    function stepZoom(delta) {
+      // 缩放会改变页面高度，先记下当前页，应用后滚回原位置
+      const page = currentPage();
+      ratio = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, ratio + delta));
+      updateCustomOption();
+      if (document.body.classList.contains('custom')) {
+        applyAllWidths();
+      } else {
+        // 从预设模式进入自定义模式
+        setZoom('custom');
+      }
+      saveZoom();
+      requestAnimationFrame(() => scrollToPage(page));
+    }
+
+    function requestZoom(source, delta) {
+      const now = Date.now();
+      if (zoomSource !== source && now - zoomAt < 150) {
+        return;
+      }
+      zoomSource = source;
+      zoomAt = now;
+      stepZoom(delta);
     }
 
     zoomSelect.addEventListener('change', () => {
       setZoom(zoomSelect.value);
-      const state = vscode.getState() || {};
-      vscode.setState(Object.assign({}, state, { zoom: zoomSelect.value }));
+      saveZoom();
     });
 
-    document.addEventListener('dblclick', () => {
+    document.addEventListener('dblclick', (event) => {
+      if (event.target.closest('#bar')) {
+        return;
+      }
       setZoom(document.body.classList.contains('actual') ? 'fit-width' : 'actual');
+      saveZoom();
     });
 
     // 二分查找当前视口所在的页
@@ -352,6 +510,18 @@ ${
     });
 
     window.addEventListener('keydown', (event) => {
+      if ((event.ctrlKey || event.metaKey) && !event.altKey) {
+        if (event.key === '+' || event.key === '=') {
+          event.preventDefault();
+          requestZoom('key', ZOOM_STEP);
+          return;
+        }
+        if (event.key === '-' || event.key === '_') {
+          event.preventDefault();
+          requestZoom('key', -ZOOM_STEP);
+          return;
+        }
+      }
       if (document.activeElement === pageInput || document.activeElement === zoomSelect) {
         return;
       }
@@ -402,6 +572,10 @@ ${
     });
 
     const state = vscode.getState();
+    if (state && typeof state.ratio === 'number') {
+      ratio = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, state.ratio));
+    }
+    updateCustomOption();
     if (state && state.zoom) {
       setZoom(state.zoom);
     }
