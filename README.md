@@ -7,12 +7,12 @@
 - 仓库：<https://github.com/shydoors/jmz-plugin>
 - 许可证：[MIT](./LICENSE)
 
-> <br> 为什么是 zip 格式？
-> <br> 为什么内部全是 webp 图片？
-> <br> 为什么用数字命名？
-> <br> 为什么新格式叫jmz，这jmcomic有什么关系？
+> 为什么是 zip 格式？
+> 为什么内部全是 webp 图片？
+> 为什么用数字命名？
+> 为什么新格式叫 jmz，和 jmcomic 有什么关系？
 
-这些这些无聊的问题就别问了。问就是我的个人喜好。
+这些无聊的问题就别问了。问就是我的个人喜好。
 
 ## jmz 格式
 
@@ -28,7 +28,7 @@
 
 ## 使用
 
-双击任意 `.jmz` 文件，默认由「JMZ 查看器」打开：图片按文件名顺序竖直排列，滚动浏览；右下角页码框输入页码后回车即可跳转。
+双击任意 `.jmz` 文件，默认由「JMZ 查看器」打开：图片按文件名顺序竖直排列，滚动浏览；右下角页码框输入页码后回车即可跳转，也可用 `PageUp` / `PageDown` 或空格翻页，右下角切换缩放模式。重新打开同一文件会回到上次阅读的页码。
 
 ## 开发
 
@@ -42,7 +42,7 @@ npm run compile
 ## 打包
 
 ```bash
-`npm run package`
+npm run package
 ```
 
 生成 `jmz-plugin-<version>.vsix`，可用 `code --install-extension <file>.vsix` 安装。
